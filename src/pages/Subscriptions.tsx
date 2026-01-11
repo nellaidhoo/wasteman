@@ -13,17 +13,9 @@ import {
   Phone,
   MapPin,
   Calendar,
-  DollarSign,
-  Download,
-  Upload
+  DollarSign
 } from 'lucide-react';
 import { format } from 'date-fns';
-import {
-  exportSubscriptions,
-  importSubscriptions,
-  bulkInsertSubscriptions,
-  downloadSampleCSV,
-} from '../utils/subscriptionImportExport';
 
 const Subscriptions: React.FC = () => {
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
@@ -34,8 +26,6 @@ const Subscriptions: React.FC = () => {
   const [filterType, setFilterType] = useState<'all' | 'household' | 'business' | 'institution'>('all');
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [showImportModal, setShowImportModal] = useState(false);
-  const [importing, setImporting] = useState(false);
   const [formData, setFormData] = useState({
     full_name: '',
     house_name: '',
@@ -210,45 +200,6 @@ const Subscriptions: React.FC = () => {
     });
   };
 
-  const handleImportFile = async (file: File) => {
-    if (!file) return;
-
-    setImporting(true);
-    try {
-      const importedData = await importSubscriptions(file);
-      const result = await bulkInsertSubscriptions(importedData);
-
-      if (result.success > 0) {
-        toast.success(`Successfully imported ${result.success} subscriptions`);
-        fetchSubscriptions();
-      }
-
-      if (result.errors.length > 0) {
-        const errorMessage = result.errors.slice(0, 3).join(', ');
-        toast.error(
-          `${result.failed} subscriptions failed: ${errorMessage}${
-            result.errors.length > 3 ? '...' : ''
-          }`
-        );
-      }
-
-      setShowImportModal(false);
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to import subscriptions');
-    } finally {
-      setImporting(false);
-    }
-  };
-
-  const handleExport = () => {
-    if (filteredSubscriptions.length === 0) {
-      toast.error('No subscriptions to export');
-      return;
-    }
-    exportSubscriptions(filteredSubscriptions);
-    toast.success('Subscriptions exported successfully');
-  };
-
   const getClientTypeBadge = (type: string) => {
     const colors = {
       household: 'bg-blue-100 text-blue-700',
@@ -273,34 +224,16 @@ const Subscriptions: React.FC = () => {
           <h1 className="text-3xl font-bold text-gray-800 mb-2">Subscriptions</h1>
           <p className="text-gray-600">Manage client subscriptions</p>
         </div>
-        <div className="flex gap-3">
-          <button
-            onClick={handleExport}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 rounded-lg flex items-center gap-2 transition"
-            title="Export selected or filtered subscriptions"
-          >
-            <Download className="w-5 h-5" />
-            Export
-          </button>
-          <button
-            onClick={() => setShowImportModal(true)}
-            className="bg-orange-600 hover:bg-orange-700 text-white px-4 py-3 rounded-lg flex items-center gap-2 transition"
-            title="Import subscriptions from CSV file"
-          >
-            <Upload className="w-5 h-5" />
-            Import
-          </button>
-          <button
-            onClick={() => {
-              resetForm();
-              setShowModal(true);
-            }}
-            className="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg flex items-center gap-2 transition"
-          >
-            <Plus className="w-5 h-5" />
-            Add Subscription
-          </button>
-        </div>
+        <button
+          onClick={() => {
+            resetForm();
+            setShowModal(true);
+          }}
+          className="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg flex items-center gap-2 transition"
+        >
+          <Plus className="w-5 h-5" />
+          Add Subscription
+        </button>
       </div>
 
       <div className="bg-white rounded-xl shadow-sm p-6 mb-6">
@@ -576,70 +509,6 @@ const Subscriptions: React.FC = () => {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {showImportModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold text-gray-800">Import Subscriptions</h2>
-              <button
-                onClick={() => setShowImportModal(false)}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Select CSV File
-                </label>
-                <div className="relative">
-                  <input
-                    type="file"
-                    accept=".csv"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        handleImportFile(file);
-                      }
-                    }}
-                    disabled={importing}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none disabled:opacity-50"
-                  />
-                </div>
-              </div>
-
-              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <p className="text-sm text-blue-900 font-medium mb-2">File Format Requirements:</p>
-                <ul className="text-xs text-blue-800 space-y-1">
-                  <li>• CSV format with headers</li>
-                  <li>• Required columns: customer_name, subscription_type, billing_amount, billing_cycle</li>
-                  <li>• Optional columns: contact_email, contact_phone, address, is_active</li>
-                  <li>• Billing cycle: monthly, quarterly, or yearly</li>
-                </ul>
-              </div>
-
-              <button
-                onClick={() => downloadSampleCSV()}
-                className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 rounded-lg transition text-sm"
-              >
-                Download Sample Template
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowImportModal(false)}
-                disabled={importing}
-                className="w-full px-6 py-3 border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg transition disabled:opacity-50"
-              >
-                {importing ? 'Importing...' : 'Cancel'}
-              </button>
-            </div>
           </div>
         </div>
       )}
